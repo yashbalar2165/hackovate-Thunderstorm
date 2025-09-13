@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AirGuard - Weather Prediction System</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #0f0f23 0%, #1a1a3a 100%);
+        color: #fff;
+        overflow-x: hidden;
+      }
+
+      .header {
+        background: rgba(0, 0, 0, 0.8);
+        padding: 1rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .logo {
+        font-size: 1.8rem;
+        font-weight: bold;
+        color: #00d4ff;
+      }
+
+      .time-display {
+        font-size: 1.1rem;
+        color: #ccc;
+      }
+
+      .alert-banner {
+        background: linear-gradient(90deg, #ff4757, #ff6b7a);
+        padding: 0.8rem;
+        text-align: center;
+        animation: pulse 2s infinite;
+        display: none;
+      }
+
+      .alert-banner.active {
+        display: block;
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.7;
+        }
+      }
+
+      .main-container {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        height: calc(100vh - 120px);
+        gap: 1rem;
+        padding: 1rem;
+      }
+
+      .map-section {
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 15px;
+        padding: 1rem;
+        position: relative;
+        overflow: hidden;
+        backdrop-filter: blur(5px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .map-container {
+        width: 100%;
+        height: 100%;
+        background: url("gujarat-airports.jpg") no-repeat center center/cover;
+        border-radius: 10px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .airport {
+        position: absolute;
+        width: 40px;
+        height: 40px;
+        background: #ff4757;
+        border: 3px solid #fff;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        font-weight: bold;
+        color: #fff;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        z-index: 10;
+      }
+
+      .airport:hover {
+        background: #00d4ff;
+        box-shadow: 0 0 20px rgba(0, 212, 255, 0.5);
+      }
+
+      .airport.selected {
+        background: #00ff88;
+        animation: pulse-airport 2s infinite;
+      }
+
+      @keyframes pulse-airport {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.1);
+        }
+      }
+
+      .airport-label {
+        position: absolute;
+        bottom: -25px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.8);
+        color: #fff;
+        padding: 0.2rem 0.5rem;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      .storm-cell {
+        position: absolute;
+        width: 80px;
+        height: 80px;
+        background: radial-gradient(
+          circle,
+          rgba(255, 71, 87, 0.8) 0%,
+          rgba(255, 71, 87, 0.3) 70%,
+          transparent 100%
+        );
+        border-radius: 50%;
+        animation: stormMove 8s linear infinite;
+      }
+
+      .storm-cell:nth-child(2) {
+        top: 20%;
+        right: 20%;
+        animation-delay: -2s;
+      }
+
+      .storm-cell:nth-child(3) {
+        bottom: 30%;
+        left: 15%;
+        animation-delay: -5s;
+      }
+
+      @keyframes stormMove {
+        0% {
+          transform: translate(0, 0) scale(1);
+          opacity: 0.8;
+        }
+        50% {
+          transform: translate(-20px, 20px) scale(1.2);
+          opacity: 1;
+        }
+        100% {
+          transform: translate(-40px, 40px) scale(0.8);
+          opacity: 0.6;
+        }
+      }
+
+      .wind-arrow {
+        position: absolute;
+        color: #00ff88;
+        font-size: 2rem;
+        animation: windBlow 3s ease-in-out infinite;
+      }
+
+      .wind-arrow:nth-child(4) {
+        top: 20%;
+        left: 60%;
+      }
+      .wind-arrow:nth-child(5) {
+        top: 70%;
+        left: 30%;
+      }
+      .wind-arrow:nth-child(6) {
+        top: 30%;
+        left: 80%;
+      }
+
+      @keyframes windBlow {
+        0%,
+        100% {
+          transform: rotate(0deg) scale(1);
+        }
+        50% {
+          transform: rotate(5deg) scale(1.1);
+        }
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .status-panel,
+      .forecast-panel,
+      .alerts-panel {
+        background: rgba(0, 0, 0, 0.6);
+        border-radius: 15px;
+        padding: 1.5rem;
+        backdrop-filter: blur(5px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .panel-title {
+        font-size: 1.3rem;
+        font-weight: bold;
+        margin-bottom: 1rem;
+        color: #00d4ff;
+      }
+
+      .status-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+
+      .status-item {
+        text-align: center;
+        padding: 0.8rem;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 8px;
+      }
+
+      .status-value {
+        font-size: 1.8rem;
+        font-weight: bold;
+        margin-bottom: 0.3rem;
+      }
+
+      .status-label {
+        font-size: 0.9rem;
+        color: #ccc;
+      }
+
+      .risk-level {
+        font-size: 1.5rem;
+        font-weight: bold;
+        padding: 1rem;
+        border-radius: 10px;
+        text-align: center;
+        margin: 1rem 0;
+      }
+
+      .risk-green {
+        background: rgba(0, 255, 136, 0.2);
+        color: #00ff88;
+      }
+      .risk-yellow {
+        background: rgba(255, 193, 7, 0.2);
+        color: #ffc107;
+      }
+      .risk-red {
+        background: rgba(255, 71, 87, 0.2);
+        color: #ff4757;
+      }
+
+      .forecast-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .forecast-time {
+        font-weight: bold;
+        color: #00d4ff;
+      }
+
+      .forecast-condition {
+        color: #ffc107;
+      }
+
+      .alert-item {
+        background: rgba(255, 71, 87, 0.1);
+        border-left: 4px solid #ff4757;
+        padding: 1rem;
+        margin: 0.5rem 0;
+        border-radius: 5px;
+      }
+
+      .alert-time {
+        font-size: 0.85rem;
+        color: #ccc;
+        margin-bottom: 0.5rem;
+      }
+
+      .alert-text {
+        font-weight: bold;
+        color: #ff6b7a;
+      }
+
+      .confidence-bar {
+        width: 100%;
+        height: 8px;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        overflow: hidden;
+        margin-top: 0.5rem;
+      }
+
+      .confidence-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #ff4757, #ffc107, #00ff88);
+        transition: width 0.3s ease;
+      }
+
+      .map-controls {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        display: flex;
+        gap: 0.5rem;
+      }
+
+      .control-btn {
+        background: rgba(0, 0, 0, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #fff;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      .control-btn:hover,
+      .control-btn.active {
+        background: #00d4ff;
+        color: #000;
+      }
+
+      .legend {
+        position: absolute;
+        bottom: 1rem;
+        left: 1rem;
+        background: rgba(0, 0, 0, 0.8);
+        padding: 1rem;
+        border-radius: 8px;
+        font-size: 0.9rem;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        margin: 0.3rem 0;
+      }
+
+      .legend-color {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        margin-right: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <div class="logo">⚡ AirGuard Weather System</div>
+      <div class="time-display" id="currentTime">Loading...</div>
+    </div>
+
+    <div class="alert-banner" id="alertBanner">
+      🚨 SEVERE WEATHER ALERT: Thunderstorm approaching from northwest - Take
+      immediate precautions
+    </div>
+
+    <div class="main-container">
+      <div class="map-section">
+        <div class="map-controls">
+          <button class="control-btn active">Radar</button>
+          <button class="control-btn">Satellite</button>
+          <button class="control-btn">Wind</button>
+          <button class="control-btn">Lightning</button>
+        </div>
+
+        <div class="map-container">
+          <!-- Gujarat Airports based on the uploaded map -->
+          <div
+            class="airport"
+            id="ahmedabad"
+            style="top: 35%; left: 67.5%"
+            data-name="Ahmedabad"
+            data-code="AMD"
+          >
+            ✈️
+            <div class="airport-label">Ahmedabad</div>
+          </div>
+          <div
+            class="airport"
+            id="surat"
+            style="top: 50%; left: 35%"
+            data-name="Surat"
+            data-code="STV"
+          >
+            ✈️
+            <div class="airport-label">Surat</div>
+          </div>
+          <div
+            class="airport"
+            id="vadodara"
+            style="top: 50%; left: 78%"
+            data-name="Vadodara"
+            data-code="BDQ"
+          >
+            ✈️
+            <div class="airport-label">Vadodara</div>
+          </div>
+          <div
+            class="airport"
+            id="rajkot"
+            style="top: 60%; left: 30%"
+            data-name="Rajkot"
+            data-code="RAJ"
+          >
+            ✈️
+            <div class="airport-label">Rajkot</div>
+          </div>
+          <div
+            class="airport"
+            id="bhavnagar"
+            style="top: 70%; left: 50%"
+            data-name="Bhavnagar"
+            data-code="BHU"
+          >
+            ✈️
+            <div class="airport-label">Bhavnagar</div>
+          </div>
+          <div
+            class="airport"
+            id="porbandar"
+            style="top: 60%; left: 20%"
+            data-name="Porbandar"
+            data-code="PBD"
+          >
+            ✈️
+            <div class="airport-label">Porbandar</div>
+          </div>
+          <div
+            class="airport"
+            id="keshod"
+            style="top: 70%; left: 30%"
+            data-name="Keshod"
+            data-code="IXK"
+          >
+            ✈️
+            <div class="airport-label">Keshod</div>
+          </div>
+          <div
+            class="airport"
+            id="gandhinagar"
+            style="top: 35%; left: 10%"
+            data-name="Gandhinagar"
+            data-code="ISK"
+          >
+            ✈️
+            <div class="airport-label">Gandhidham</div>
+          </div>
+          <div
+            class="airport"
+            id="deesa"
+            style="top: 12%; left: 62.3%"
+            data-name="Deesa"
+            data-code="DEE"
+          >
+            ✈️
+            <div class="airport-label">Deesa</div>
+          </div>
+
+          <!-- Weather elements for selected airport -->
+          <div class="storm-cell" id="stormCell1" style="display: none"></div>
+          <div class="storm-cell" id="stormCell2" style="display: none"></div>
+          <div class="wind-arrow" id="windArrow1" style="display: none">➤</div>
+          <div class="wind-arrow" id="windArrow2" style="display: none">➤</div>
+        </div>
+
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-color" style="background: #ff4757"></div>
+            <span>Airports</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #00ff88"></div>
+            <span>Selected</span>
+          </div>
+          <div class="legend-item">
+            <div
+              class="legend-color"
+              style="background: #ff4757; opacity: 0.6"
+            ></div>
+            <span>Storm Cells</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #00ff88"></div>
+            <span>Wind Direction</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="status-panel">
+          <div class="panel-title" id="selectedAirport">Select an Airport</div>
+          <div id="airportInfo" style="display: none">
+            <div class="status-grid">
+              <div class="status-item">
+                <div
+                  class="status-value"
+                  id="temperature"
+                  style="color: #ffc107"
+                >
+                  --°C
+                </div>
+                <div class="status-label">Temperature</div>
+              </div>
+              <div class="status-item">
+                <div class="status-value" id="humidity" style="color: #00ff88">
+                  --%
+                </div>
+                <div class="status-label">Humidity</div>
+              </div>
+              <div class="status-item">
+                <div class="status-value" id="windSpeed" style="color: #ff6b7a">
+                  --
+                </div>
+                <div class="status-label">Wind (km/h)</div>
+              </div>
+              <div class="status-item">
+                <div class="status-value" id="pressure" style="color: #00d4ff">
+                  ----
+                </div>
+                <div class="status-label">Pressure (hPa)</div>
+              </div>
+            </div>
+
+            <div class="risk-level" id="riskLevel">🔍 ANALYZING...</div>
+          </div>
+          <div
+            id="selectPrompt"
+            style="text-align: center; padding: 2rem; color: #ccc"
+          >
+            Click on any airport above to view weather conditions
+          </div>
+        </div>
+
+        <div class="forecast-panel">
+          <div class="panel-title">Forecast (Next 24h)</div>
+          <div class="forecast-item">
+            <span class="forecast-time">14:00</span>
+            <span class="forecast-condition">Thunderstorm 85%</span>
+          </div>
+          <div class="forecast-item">
+            <span class="forecast-time">16:00</span>
+            <span class="forecast-condition">High Winds 70%</span>
+          </div>
+          <div class="forecast-item">
+            <span class="forecast-time">18:00</span>
+            <span class="forecast-condition">Clearing 60%</span>
+          </div>
+          <div class="forecast-item">
+            <span class="forecast-time">20:00</span>
+            <span class="forecast-condition">Partly Cloudy 30%</span>
+          </div>
+
+          <div style="margin-top: 1rem">
+            <div style="margin-bottom: 0.5rem">Model Confidence: 82%</div>
+            <div class="confidence-bar">
+              <div class="confidence-fill" style="width: 82%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="alerts-panel">
+          <div class="panel-title">Active Alerts</div>
+          <div class="alert-item">
+            <div class="alert-time">12:45 - HIGH PRIORITY</div>
+            <div class="alert-text">
+              Thunderstorm approaching from NW sector. Impact in 2 hours.
+              Triggered by pressure drop + radar echoes.
+            </div>
+          </div>
+          <div class="alert-item">
+            <div class="alert-time">13:20 - MODERATE</div>
+            <div class="alert-text">
+              Wind gusts expected to reach 65 km/h in 30 minutes. Secure loose
+              equipment.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Update current time
+      function updateTime() {
+        const now = new Date();
+        document.getElementById("currentTime").textContent =
+          now.toLocaleDateString() + " " + now.toLocaleTimeString();
+      }
+
+      updateTime();
+      setInterval(updateTime, 1000);
+
+      // Simulate alert banner
+      setTimeout(() => {
+        document.getElementById("alertBanner").classList.add("active");
+      }, 3000);
+
+      // Map control interactions
+      document.querySelectorAll(".control-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document
+            .querySelectorAll(".control-btn")
+            .forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+      });
+
+      let selectedAirport = null;
+
+      // Airport selection functionality
+      document.querySelectorAll(".airport").forEach((airport) => {
+        airport.addEventListener("click", () => {
+          // Remove selection from all airports
+          document
+            .querySelectorAll(".airport")
+            .forEach((a) => a.classList.remove("selected"));
+
+          // Select clicked airport
+          airport.classList.add("selected");
+          selectedAirport = airport.id;
+
+          // Update UI with airport data
+          updateAirportWeather(selectedAirport);
+
+          // Show weather elements around selected airport
+          showWeatherElements(airport);
+        });
+      });
+
+      function updateAirportWeather(airportId) {
+        const airportElement = document.getElementById(airportId);
+        const airportName = airportElement.dataset.name;
+
+        // Update panel title
+        document.getElementById(
+          "selectedAirport"
+        ).textContent = `${airportName} Airport`;
+
+        // Show airport info, hide prompt
+        document.getElementById("airportInfo").style.display = "block";
+        document.getElementById("selectPrompt").style.display = "none";
+
+        // Set loading states
+        document.getElementById("temperature").textContent = "--°C";
+        document.getElementById("humidity").textContent = "--%";
+        document.getElementById("windSpeed").textContent = "--";
+        document.getElementById("pressure").textContent = "----";
+
+        const riskElement = document.getElementById("riskLevel");
+        riskElement.className = "risk-level";
+        riskElement.innerHTML = "🔍 LOADING...";
+
+        // Fetch real-time data from backend API
+         fetch(`http://127.0.0.1:8000/thunderstrome?airport=${airportId}`)
+          .then((response) => {
+            if (!response.ok) {
+              throw new Error("Network response was not ok");
+            }
+            return response.json();
+          })
+          .then((data) => {
+            const forecast = data.forecast;
+            document.getElementById("temperature").textContent = `${forecast.temperature_2m.toFixed(1)}°C`;
+            document.getElementById("humidity").textContent = `${forecast.relative_humidity_2m}%`;
+            document.getElementById("windSpeed").textContent = forecast.wind_speed_10m.toFixed(0);
+            document.getElementById("pressure").textContent = forecast.pressure_msl.toFixed(1);
+
+            // Handle predicted_next3h_max_weathercode as thunderstorm possibility score (higher value indicates higher possibility)
+            const predictedCode = data.predicted_next3h_max_weathercode;
+
+            let riskClass = "risk-green";
+            let riskText = "✅ LOW RISK";
+            if (predictedCode > 50) {
+              riskClass = "risk-red";
+              riskText = "🚨 HIGH RISK";
+            } else if (predictedCode > 10) {
+              riskClass = "risk-yellow";
+              riskText = "⚠️ MODERATE RISK";
+            }
+
+            riskElement.className = `risk-level ${riskClass}`;
+            riskElement.innerHTML = `${riskText}<br>Thunderstorm Possibility (Next 3h Score): ${predictedCode.toFixed(2)}`;
+
+            // Update alert banner based on risk
+            const alertBanner = document.getElementById("alertBanner");
+            if (predictedCode > 50) {
+              alertBanner.textContent = `⚡ SEVERE WEATHER ALERT: High winds and storms expected at ${airportName}`;
+              alertBanner.classList.add("active");
+            } else {
+              alertBanner.classList.remove("active");
+            }
+          })
+          .catch((error) => {
+            console.error("Error fetching weather data:", error);
+            riskElement.innerHTML = "❌ ERROR LOADING DATA";
+          });
+      }
+
+      function showWeatherElements(selectedElement) {
+        // Hide all weather elements first
+        document.querySelectorAll(".storm-cell, .wind-arrow").forEach((el) => {
+          el.style.display = "none";
+        });
+
+        const rect = selectedElement.getBoundingClientRect();
+        const mapRect = selectedElement.parentElement.getBoundingClientRect();
+
+        // Show storm cells around selected airport
+        const stormCell1 = document.getElementById("stormCell1");
+        const stormCell2 = document.getElementById("stormCell2");
+        const windArrow1 = document.getElementById("windArrow1");
+        const windArrow2 = document.getElementById("windArrow2");
+
+        stormCell1.style.display = "block";
+        stormCell1.style.top = "20%";
+        stormCell1.style.left = "30%";
+
+        stormCell2.style.display = "block";
+        stormCell2.style.top = "70%";
+        stormCell2.style.left = "80%";
+
+        windArrow1.style.display = "block";
+        windArrow1.style.top = "40%";
+        windArrow1.style.left = "60%";
+
+        windArrow2.style.display = "block";
+        windArrow2.style.top = "60%";
+        windArrow2.style.left = "40%";
+      }
+    </script>
+  </body>
+</html>
